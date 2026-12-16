@@ -49,7 +49,34 @@ boxes, scores, classes = predict(model, Image.open("screen.png"), threshold=0.25
 
 ## Status
 
-Work in progress. The weights are not published yet.
+Early, honest about it. goggles was trained on a single home GPU with a modest mix of public and generated data,
+so it is not a state-of-the-art detector. It was built to give [Bellyflop](https://github.com/fatihacan1/dispatch-app)
+a fast, offline, free way to find on-screen controls in apps that do not expose their own, and it is good enough
+to help there. It will keep improving.
+
+Current model (`r6`), scored on real apps it never saw:
+
+- ScreenSpot-Pro (professional apps, recall): **85%** at threshold 0.25, **79%** at 0.3.
+- Windows desktop apps (F1): **~80%**.
+
+It runs in a fraction of a second on an NVIDIA GPU, and in about a second per screen on CPU (so it works on a Mac
+too, just slower). See **Weights** below for the download.
+
+## Weights
+
+The trained model ships as one ONNX file (`goggles-r6.onnx`, ~109 MB, fp32), which runs on GPU (CUDA) or CPU with
+[onnxruntime](https://onnxruntime.ai/) and needs no PyTorch. It is published on Hugging Face:
+
+- **[huggingface.co/fatihacan1/goggles](https://huggingface.co/fatihacan1/goggles)**
+
+```python
+import onnxruntime as ort
+sess = ort.InferenceSession("goggles-r6.onnx", providers=["CUDAExecutionProvider", "CPUExecutionProvider"])
+# input: 1x3x384x384 float32; feed tiles of the screen (see tiles.py).
+```
+
+The ONNX carries no personal data: it was trained only on public datasets and generated screens. The raw training
+screens, checkpoints and logs never leave the machine that made them.
 
 ## License
 

@@ -2,7 +2,8 @@
 // calculators, terminals, node editors, game libraries, dialogs) with a box for every clickable thing, counted the way
 // Windows lists them: buttons, menu items, tabs, list and tree rows, fields, check boxes. Everything is generated
 // here: nothing is downloaded and no real screen or personal data is used, so the boxes are always exactly right.
-// Usage: node harvest/synth.cjs <out dir> <count>
+// Usage: node harvest/synth.cjs <out dir> <count> [pro|weak]
+// "pro" makes only Photoshop-like and game-engine-like screens; "weak" the kinds of controls r5 still missed
 const { chromium } = require('playwright-core');
 const fs = require('fs');
 const path = require('path');
@@ -365,11 +366,165 @@ function scene({ seed, glyphs, app }) {
     }
   }
 
+  // Photoshop / Unreal / Unity style pieces: very dense, small icons, docked panels with tabs
+  function denseBar(parent, sz, rows = 1) {
+    for (let r = 0; r < rows; r++) {
+      const bar = el('div', `display:flex;align-items:center;height:${sz + int(4, 10)}px;background:${pick([T.head, T.panel])};border-bottom:1px solid ${T.line};padding:0 4px;gap:${int(0, 3)}px;flex:none;overflow:hidden`, parent);
+      for (let x = 0; x < W * (0.4 + rnd() * 0.6);) {
+        const k = rnd();
+        if (k < 0.68) { for (let i = 0, n = int(2, 8); i < n; i++) { iconBtn(bar, sz, { on: chance(0.06), frame: chance(0.1) }); x += sz + 2; } }
+        else if (k < 0.8) { label(bar, word() + ':', `color:${T.dim};margin-left:6px`); field(bar, int(44, 90), { h: sz - 4, drop: chance(0.5) }); x += 130; }
+        else if (k < 0.9) { textBtn(bar, words(1, 2), { h: sz, drop: chance(0.6), icon: chance(0.6), frame: chance(0.5) }); x += 110; }
+        else { check(bar, words(1, 2)); x += 100; }
+        el('div', `width:1px;height:${sz - 6}px;background:${T.line};margin:0 ${int(2, 6)}px;flex:none`, bar);
+      }
+    }
+  }
+  function toolStrip(parent, sz) {
+    const cols = pick([1, 1, 2]);
+    const st = el('div', `display:grid;grid-template-columns:repeat(${cols},${sz}px);align-content:start;gap:${int(0, 3)}px;padding:4px ${int(2, 5)}px;background:${T.panel};border-right:1px solid ${T.line};flex:none;overflow:hidden`, parent);
+    for (let i = 0, n = int(14, 28) * cols; i < n; i++) iconBtn(st, sz, { on: i === 2 });
+  }
+  function dockTabs(parent) {
+    const h = el('div', `display:flex;align-items:center;height:${int(20, 26)}px;background:${T.head};flex:none;overflow:hidden`, parent);
+    for (let i = 0, n = int(1, 4); i < n; i++) { const t = textBtn(h, words(1, 2), { h: 22, icon: chance(0.3) }); if (!i) t.style.background = T.panel; if (chance(0.3)) iconBtn(t, 13); }
+    spacer(h); iconBtn(h, 18); if (chance(0.3)) iconBtn(h, 18);
+  }
+  function layers(box) {
+    const top = el('div', 'display:flex;align-items:center;gap:3px;padding:3px 5px;flex:none;overflow:hidden', box);
+    field(top, int(70, 110), { h: 20, drop: true, text: word() }); for (let i = 0; i < int(3, 6); i++) iconBtn(top, 18);
+    const row2 = el('div', 'display:flex;align-items:center;gap:4px;padding:3px 5px;flex:none;overflow:hidden', box);
+    field(row2, int(80, 130), { h: 20, drop: true, text: word() }); label(row2, word() + ':', `color:${T.dim}`); field(row2, 54, { h: 20, text: int(1, 100) + '%', drop: true });
+    const rh = int(24, 42), list = el('div', 'flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column', box);
+    for (let i = 0, n = int(4, 22); i < n; i++) {
+      const r = el('div', `display:flex;align-items:center;gap:5px;height:${rh}px;padding:0 4px;border-bottom:1px solid ${T.line};flex:none;${i === 1 ? `background:${T.field};` : ''}`, list);
+      iconBtn(r, 18); if (chance(0.3)) iconBtn(r, 14);
+      const th = el('div', `width:${rh - 8}px;height:${rh - 8}px;background:hsl(${int(0, 359)} ${int(0, 60)}% ${int(20, 80)}%);border:1px solid ${T.line};flex:none`, r); mark(th, 'btn');
+      label(r, words(1, 2)); if (chance(0.3)) { spacer(r); iconBtn(r, 14); }
+      mark(r, 'btn', true);
+    }
+    const bot = el('div', `display:flex;align-items:center;justify-content:center;gap:${int(4, 10)}px;height:24px;background:${T.head};flex:none`, box);
+    for (let i = 0, n = int(5, 8); i < n; i++) iconBtn(bot, 18);
+  }
+  function swatches(box) {
+    const z = int(12, 20), g = el('div', `display:flex;flex-wrap:wrap;gap:${int(1, 3)}px;padding:6px;flex:none`, box);
+    for (let i = 0, n = int(16, 70); i < n; i++) mark(el('div', `width:${z}px;height:${z}px;background:hsl(${int(0, 359)} ${int(0, 100)}% ${int(5, 95)}%);flex:none`, g), 'btn');
+  }
+  function iconGrid(box) {
+    const z = int(20, 30), g = el('div', `display:flex;flex-wrap:wrap;gap:${int(1, 5)}px;padding:6px;flex:none`, box);
+    for (let i = 0, n = int(10, 30); i < n; i++) iconBtn(g, z, { frame: chance(0.2) });
+  }
+  function photo(box) {
+    box.style.background = pick(['#1e1e1e', '#282828', '#535353', '#b8b8b8', T.bg]);
+    const p = el('div', `position:absolute;left:${int(5, 20)}%;top:${int(5, 15)}%;width:${int(50, 75)}%;height:${int(55, 80)}%;overflow:hidden;pointer-events:none;background:${chance(0.4) ? '#fff' : `linear-gradient(${int(0, 360)}deg,hsl(${int(0, 359)} 50% 60%),hsl(${int(0, 359)} 50% 30%))`}`, box);
+    for (let i = 0, n = int(0, 14); i < n; i++) el('div', `position:absolute;left:${int(0, 90)}%;top:${int(0, 90)}%;width:${int(10, 260)}px;height:${int(10, 260)}px;border-radius:${pick(['0', '50%', '30% 60% 40% 70%'])};background:hsl(${int(0, 359)} ${int(10, 80)}% ${int(15, 85)}%);transform:rotate(${int(0, 180)}deg)`, p);
+    if (chance(0.3)) el('div', `position:absolute;left:30%;top:40%;font-size:${int(30, 90)}px;font-weight:700`, p).textContent = words(1, 2);
+  }
+  function assets(box) {
+    const bar = el('div', 'display:flex;align-items:center;gap:4px;height:28px;padding:0 6px;flex:none;overflow:hidden', box);
+    textBtn(bar, word(), { h: 22, icon: true, frame: true }); textBtn(bar, word(), { h: 22, icon: true }); iconBtn(bar, 20); iconBtn(bar, 20);
+    for (let i = 0, n = int(1, 4); i < n; i++) { textBtn(bar, word(), { h: 20 }); label(bar, '›', `color:${T.dim}`); }
+    field(bar, int(140, 300), { h: 20, text: '', lead: true }); spacer(bar); iconBtn(bar, 20);
+    const row = el('div', 'display:flex;flex:1;min-height:0', box);
+    const l = el('div', `display:flex;flex-direction:column;width:${int(140, 240)}px;flex:none;overflow:hidden;border-right:1px solid ${T.line}`, row); tree(l);
+    cards(el('div', 'display:flex;flex:1;min-width:0;overflow:hidden', row));
+  }
+
+  // What r5 still missed: plain menus with submenus, list boxes, spreadsheets, floating windows, rows with tiny icons
+  function plainMenu(x, y, deep) {
+    const tight = chance(0.5), rh = tight ? int(16, 21) : int(22, 30), icons = chance(0.3), r = pick([0, 0, 4, 6, 10]);
+    const m = el('div', `position:absolute;left:${x}px;top:${y}px;min-width:${int(130, 300)}px;padding:${int(2, 6)}px ${r ? int(0, 5) : 0}px;background:${pick([T.panel, T.panel, T.bg, T.field2])};${chance(0.6) ? `border:1px solid ${T.line};` : ''}border-radius:${r}px;box-shadow:0 5px 16px rgba(0,0,0,.4);z-index:${deep ? 22 : 20}`, document.body);
+    const n = int(3, 18), hot = int(0, n - 1); let hotEl = null;
+    for (let i = 0; i < n; i++) {
+      if (i && chance(0.15)) el('div', `height:1px;background:${T.line};margin:${int(2, 5)}px ${int(0, 10)}px`, m);
+      const off = chance(0.12), it = el('div', `display:flex;align-items:center;gap:6px;height:${rh}px;padding:0 ${int(6, 10)}px 0 ${icons ? 6 : int(8, 24)}px;${off ? `color:${T.dim};` : ''}${i === hot && chance(0.7) ? `background:${pick([T.acc, T.field])};` : ''}`, m);
+      if (icons && chance(0.7)) it.appendChild(icon(14, T.text)); else if (chance(0.06)) label(it, '✓');
+      label(it, words(1, 4) + (chance(0.2) ? '...' : '')); spacer(it); el('div', 'width:14px;flex:none', it);
+      if (chance(0.35)) label(it, pick(['⌘C', '⌘V', '⌘1', '⇧⌘F', '⌃⌘T', 'Ctrl+N', 'Ctrl+Shift+N', 'F5', 'Del']), `color:${T.dim}`);
+      if (chance(0.2) || (i === hot && !deep)) label(it, pick(['▸', '›', '▶']), `color:${T.dim};font-size:10px`);
+      mark(it, 'btn', true); if (i === hot) hotEl = it;
+    }
+    if (!deep && chance(0.6)) { const q = hotEl.getBoundingClientRect(); if (q.right + 200 < W) plainMenu(q.right - int(0, 4), Math.min(q.top, H - 220), true); }
+  }
+  function listBox(box) {
+    const rh = int(15, 26);
+    const l = el('div', `display:flex;flex-direction:column;margin:${int(4, 12)}px;background:${pick([T.field2, T.bg])};border:1px solid ${T.line};overflow:hidden;flex:${chance(0.5) ? '1' : 'none'};min-height:0`, box);
+    for (let i = 0, n = int(4, 20), hot = int(0, 8); i < n; i++) { const r = el('div', `display:flex;align-items:center;gap:6px;height:${rh}px;padding:0 ${int(4, 10)}px;flex:none;${i === hot ? `background:${T.acc};color:#fff;` : ''}`, l); if (chance(0.15)) r.appendChild(icon(12, T.text)); label(r, words(1, 3)); mark(r, 'btn', true); }
+  }
+  function valueRows(box) { // effect controls, inspectors: a fold arrow, a name, a value, small icons at the end
+    const rh = int(18, 28), gap = int(80, 170);
+    for (let i = 0, n = int(8, 34); i < n; i++) {
+      const r = el('div', `display:flex;align-items:center;gap:6px;height:${rh}px;padding:0 6px 0 ${6 + int(0, 2) * 12}px;flex:none;${chance(0.3) ? `border-bottom:1px solid ${T.line};` : ''}`, box);
+      if (chance(0.7)) { const a = label(r, pick(['›', '▸', '▾', '⌄']), `width:14px;text-align:center;color:${T.dim}`); a.style.display = 'inline-block'; mark(a, 'btn'); }
+      if (chance(0.5)) iconBtn(r, 14);
+      label(r, words(1, 2), `width:${gap}px;overflow:hidden`);
+      const k = rnd();
+      if (k < 0.6) for (let j = 0, m = pick([1, 1, 2]); j < m; j++) mark(label(r, num(), `color:${chance(0.6) ? T.acc : T.text};padding:1px 3px`), 'input', true);
+      else if (k < 0.75) check(r, chance(0.5) ? word() : ''); else if (k < 0.9) field(r, int(70, 140), { h: rh - 4, drop: true, text: word() });
+      spacer(r); for (let j = 0, m = int(0, 3); j < m; j++) iconBtn(r, 16);
+    }
+  }
+  function sheet(box) {
+    const bar = el('div', 'display:flex;align-items:center;gap:4px;height:26px;padding:0 4px;flex:none', box); field(bar, 80, { h: 22, text: 'S' + int(1, 99), drop: true }); iconBtn(bar, 18); iconBtn(bar, 18); iconBtn(bar, 18); field(bar, Math.max(200, box.clientWidth - 200), { h: 22, text: '' });
+    const rh = int(17, 24), cw = int(64, 110), cols = Math.min(26, Math.ceil(box.clientWidth / cw)), line = T.line;
+    const hd = el('div', `display:flex;height:${rh}px;background:${T.head};flex:none`, box); el('div', 'width:34px;flex:none', hd);
+    for (let c = 0; c < cols; c++) { const h = el('div', `width:${cw}px;box-sizing:border-box;border-right:1px solid ${line};text-align:center;line-height:${rh}px;flex:none`, hd); h.textContent = String.fromCharCode(65 + c); mark(h, 'btn', true); }
+    for (let r = 1; r * rh < H; r++) {
+      const row = el('div', `display:flex;height:${rh}px;flex:none`, box);
+      const g = el('div', `width:34px;box-sizing:border-box;background:${T.head};border-bottom:1px solid ${line};text-align:center;line-height:${rh}px;color:${T.dim};flex:none`, row); g.textContent = r; mark(g, 'btn', true);
+      for (let c = 0; c < cols; c++) { const d = el('div', `width:${cw}px;box-sizing:border-box;border-right:1px solid ${line};border-bottom:1px solid ${line};padding:0 4px;line-height:${rh}px;overflow:hidden;white-space:nowrap;flex:none`, row); if (r < 24 && chance(0.6)) d.textContent = chance(0.6) ? num() : words(1, 3); }
+    }
+  }
+  function floatWin(z) {
+    const w = int(260, Math.min(760, W - 80)), h = int(200, Math.min(640, H - 80)), mac = chance(0.45), rad = mac ? 10 : pick([0, 0, 8]);
+    const f = el('div', `position:absolute;left:${int(10, W - w - 10)}px;top:${int(30, H - h - 10)}px;width:${w}px;height:${h}px;display:flex;flex-direction:column;background:${T.panel};border:1px solid ${T.line};border-radius:${rad}px;box-shadow:0 8px 30px rgba(0,0,0,.5);overflow:hidden;z-index:${z}`, document.body);
+    const th = int(24, 34), bar = el('div', `display:flex;align-items:center;gap:8px;height:${th}px;padding-left:10px;background:${chance(0.3) ? T.acc : T.head};flex:none`, f);
+    if (mac) for (const c of ['#ff5f57', '#febc2e', '#28c840']) mark(el('div', `width:12px;height:12px;border-radius:50%;background:${c};flex:none`, bar), 'btn');
+    if (mac) spacer(bar); label(bar, words(1, 3), 'font-weight:600'); spacer(bar);
+    if (!mac) { const old = chance(0.4); for (const t of ['–', '□', '✕'].slice(chance(0.3) ? 2 : 0)) { const b = el('div', `display:flex;align-items:center;justify-content:center;width:${old ? 26 : 42}px;height:${old ? 18 : th}px;${old ? `border:1px solid ${T.line};margin-right:2px;background:${t === '✕' ? '#c75050' : T.field};` : ''}flex:none`, bar); b.textContent = t; mark(b, 'btn'); } }
+    if (chance(0.5)) { const tb = el('div', 'display:flex;align-items:center;gap:2px;padding:6px 8px 0;flex:none;overflow:hidden', f); for (let i = 0, n = int(2, 6); i < n; i++) textBtn(tb, word(), { h: 24, frame: !i }); }
+    const c = el('div', 'display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden', f);
+    pick([listBox, valueRows, tree, props, props, dialog])(c);
+    if (chance(0.6)) { const ft = el('div', `display:flex;justify-content:flex-end;gap:8px;padding:8px 10px;flex:none`, f); if (chance(0.4)) { textBtn(ft, words(1, 2), { h: 24, frame: true }); spacer(ft); } for (let i = 0, n = int(1, 3); i < n; i++) textBtn(ft, pick(['OK', 'Cancel', 'Apply', 'Help', 'Close', 'Next']), { h: 24, frame: true, primary: !i }); }
+  }
+
   const root = el('div', `display:flex;flex-direction:column;width:${W}px;height:${H}px`, document.body);
   const lw = int(170, 320), rw = int(220, 380);
   const fillBody = (cls = '') => el('div', `display:flex;flex:1;min-height:0;${cls}`, root);
   const column = (parent, css = '') => el('div', `display:flex;flex-direction:column;flex:1;min-width:0;min-height:0;overflow:hidden;position:relative;${css}`, parent);
   switch (app) {
+    case 'weak': {
+      if (chance(0.5)) titleBar(root, chance(0.3)); menuBar(root); for (let i = 0, n = int(0, 2); i < n; i++) chance(0.5) ? denseBar(root, int(16, 24)) : toolbar(root);
+      const body = fillBody();
+      if (chance(0.4)) toolStrip(body, int(18, 28));
+      if (chance(0.6)) panel(body, lw, pick([tree, tree, listBox, nav]));
+      const mid = column(body); pick([sheet, sheet, code, nodeEditor, table, photo, valueRows])(column(mid));
+      if (chance(0.5)) panel(body, rw, pick([valueRows, valueRows, props, listBox]), 'left');
+      if (chance(0.4)) statusBar(root);
+      for (let i = 0, n = pick([0, 0, 1, 1, 2]); i < n; i++) floatWin(10 + i);
+      if (chance(0.65)) plainMenu(int(5, Math.max(6, W - 340)), int(24, Math.max(25, H - 420)), false);
+      break;
+    }
+    case 'photo': case 'engine': {
+      const sz = int(16, 28), eng = app === 'engine';
+      if (chance(0.6)) titleBar(root); menuBar(root); denseBar(root, sz + (eng ? int(0, 8) : 0), eng ? 1 : pick([1, 1, 2]));
+      const body = fillBody();
+      if (!eng || chance(0.3)) toolStrip(body, sz + int(0, 6));
+      if (eng && chance(0.7)) { const p = el('div', `display:flex;flex-direction:column;width:${lw}px;flex:none;overflow:hidden;background:${T.panel}`, body); dockTabs(p); chance(0.6) ? tree(p) : iconGrid(p); }
+      const mid = column(body); dockTabs(mid);
+      if (eng) viewport(column(mid)); else photo(column(mid));
+      if (eng && chance(0.8)) { const b = el('div', `display:flex;flex-direction:column;height:${int(22, 38)}%;flex:none;overflow:hidden;background:${T.panel};border-top:1px solid ${T.line}`, mid); dockTabs(b); assets(b); }
+      if (!eng && chance(0.4)) toolStrip(body, sz);
+      const side = el('div', `display:flex;flex-direction:column;width:${rw}px;flex:none;min-height:0;background:${T.panel};border-left:1px solid ${T.line}`, body);
+      for (let i = 0, n = int(2, 4); i < n; i++) {
+        const p = el('div', `display:flex;flex-direction:column;flex:${int(1, 3)} 1 0;min-height:0;overflow:hidden;border-bottom:2px solid ${T.line}`, side); dockTabs(p);
+        const inner = el('div', 'display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden', p);
+        pick(eng ? [tree, props, props, iconGrid] : [layers, layers, swatches, iconGrid, props])(inner);
+      }
+      if (!eng && chance(0.2)) timeline(root);
+      if (chance(0.7)) statusBar(root);
+      break;
+    }
     case 'editor3d': {
       if (chance(0.8)) titleBar(root); if (chance(0.85)) menuBar(root); if (chance(0.4)) toolbar(root);
       const body = fillBody();
@@ -453,7 +608,7 @@ function scene({ seed, glyphs, app }) {
       break;
     }
   }
-  if (app !== 'calc' && chance(0.22)) popupMenu();
+  if (app !== 'calc' && app !== 'weak' && chance(0.22)) popupMenu();
 }
 
 // Runs in the page: every marked clickable thing that can be seen, with its class, the way the desktop test counts it.
@@ -484,12 +639,14 @@ function collect() {
   const imgDir = path.join(outDir, 'images');
   fs.mkdirSync(imgDir, { recursive: true });
   const annFile = path.join(outDir, 'boxes.jsonl');
-  const APPS = { editor3d: 6, code: 3, settings: 2, files: 2, media: 2, nodes: 2, calc: 1, terminal: 1, dialog: 1, doc: 1 };
+  const APPS = process.argv[4] === 'weak' ? { weak: 1 } : process.argv[4] === 'pro' ? { photo: 3, engine: 2 } : { editor3d: 6, code: 3, settings: 2, files: 2, media: 2, nodes: 2, calc: 1, terminal: 1, dialog: 1, doc: 1 };
   const bag = Object.entries(APPS).flatMap(([k, n]) => Array(n).fill(k));
   const SIZES = {
     calc: [[320, 500], [360, 560], [420, 640]],
     dialog: [[420, 320], [520, 420], [640, 480], [800, 600]],
     terminal: [[900, 560], [1129, 635], [1280, 720]],
+    photo: [[1600, 900], [1920, 1080], [1920, 1080], [2560, 1400], [2560, 1440]],
+    engine: [[1600, 900], [1920, 1080], [1920, 1080], [2560, 1400], [2560, 1440]],
     any: [[1024, 768], [1100, 700], [1100, 900], [1280, 720], [1280, 800], [1366, 768], [1440, 900], [1600, 900], [1920, 1080], [2560, 1400]],
   };
   const pickN = a => a[Math.floor(Math.random() * a.length)];

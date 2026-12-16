@@ -1,5 +1,6 @@
 """Tiled prediction: a big window shrunk to the model's size loses small buttons, so it is also read in overlapping
 tiles at closer to native size, and the finds are merged."""
+import os
 import numpy as np
 
 def _nms(boxes, scores, iou=0.5):
@@ -15,7 +16,8 @@ def _nms(boxes, scores, iou=0.5):
         order = order[1:][inter / (a + ab - inter + 1e-9) < iou]
     return keep
 
-def predict(model, img, threshold=0.4, tile=1100):
+def predict(model, img, threshold=0.4, tile=None):
+    tile = tile or int(os.environ.get('TILE', 1100))
     W, H = img.size
     parts = [(0, 0, W, H)]
     if max(W, H) > tile * 1.2:

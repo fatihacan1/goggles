@@ -10,6 +10,18 @@ while ($true) {
   $o = New-Object System.Collections.Generic.List[object]
   function Add($t, $c = 'Gray') { $o.Add(@($t, $c)) }
   Add('GOGGLES  (screen element detector)' ) 'DarkYellow'; Add('')
+  $st = Get-ChildItem runs -Filter 'r*-stages.txt' | Sort-Object LastWriteTime | Select-Object -Last 1
+  if ($st) {
+    $now = Get-Content $st.FullName -Tail 1
+    Add("NOW ($($st.BaseName -replace '-stages', '')):  $now") 'Green'
+    if ($now -match 'waiting|converting') {
+      $c = Get-ChildItem data -Filter 'gc*.log' | Sort-Object LastWriteTime | Select-Object -Last 1
+      $tot0 = (Get-ChildItem data/groundcua -Filter *.png -Recurse).Count
+      $m0 = [regex]::Match((Get-Content $c.FullName -Tail 1), '(\d+) screens')
+      if ($m0.Success -and $tot0) { $n0 = [int]$m0.Groups[1].Value; Add("  preparing real screens: $n0 of $tot0   [$(Bar ($n0 / $tot0) 30)]   training starts by itself after this") 'Cyan' }
+    }
+    Add('')
+  }
   $shots = (Get-ChildItem data -Filter boxes.jsonl -Recurse | ForEach-Object { (Get-Content $_.FullName).Count } | Measure-Object -Sum).Sum
   Add("Training pictures collected: $shots")
   foreach ($l in Get-ChildItem data -Filter 'web*.log') { Add("  $($l.BaseName): $(Get-Content $l.FullName -Tail 1)") }

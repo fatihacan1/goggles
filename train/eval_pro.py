@@ -16,10 +16,12 @@ def iou(a, b):
 
 ckpt, d = sys.argv[1], Path(sys.argv[2]); th = float(sys.argv[3]) if len(sys.argv) > 3 else 0.25
 per = int(sys.argv[4]) if len(sys.argv) > 4 else 20
+# SKIP=20: score the targets that were never looked at while improving the model
+skip = int(__import__('os').environ.get('SKIP', 0))
 model = RFDETRNano(pretrain_weights=ckpt)
 hits, tot, cache = defaultdict(int), defaultdict(int), {}
 for f in sorted((d / 'annotations').glob('*.json')):
-    for r in json.loads(f.read_text(encoding='utf8'))[:per]:
+    for r in json.loads(f.read_text(encoding='utf8'))[skip:skip + per]:
         p = d / 'images' / r['img_filename']
         if not p.exists(): continue
         if p not in cache:
