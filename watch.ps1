@@ -19,8 +19,8 @@ while ($true) {
     $t = Get-Content $run.FullName -Raw -Encoding utf8
     Add("TRAINING  $($run.BaseName)") 'DarkYellow'
     $eps = [regex]::Matches($t, '\[(\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d)\] \[INFO\] rf-detr - Best EMA metric improved to [\d.]+ \(epoch (\d+)\)')
-    $tot = ([regex]::Matches($t, 'Epoch \d+/(\d+)') | Select-Object -Last 1).Groups[1].Value
-    $done = ([regex]::Matches($t, 'Val \(ema\) \(Epoch (\d+)/') | Select-Object -Last 1).Groups[1].Value
+    $m = [regex]::Matches($t, 'Epoch \d+/(\d+)'); $tot = if ($m.Count) { $m[$m.Count - 1].Groups[1].Value } else { $null }
+    $m = [regex]::Matches($t, 'Val \(ema\) \(Epoch (\d+)/'); $done = if ($m.Count) { $m[$m.Count - 1].Groups[1].Value } else { $null }
     if ($done -and $tot) {
       Add("  rounds done: $done of $tot   [$(Bar ($done / $tot) 30)]")
       if ($eps.Count -ge 2) {
