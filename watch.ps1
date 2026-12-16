@@ -21,6 +21,20 @@ while ($true) {
     $eps = [regex]::Matches($t, '\[(\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d)\] \[INFO\] rf-detr - Best EMA metric improved to [\d.]+ \(epoch (\d+)\)')
     $m = [regex]::Matches($t, 'Epoch \d+/(\d+)'); $tot = if ($m.Count) { $m[$m.Count - 1].Groups[1].Value } else { $null }
     $m = [regex]::Matches($t, 'Val \(ema\) \(Epoch (\d+)/'); $done = if ($m.Count) { $m[$m.Count - 1].Groups[1].Value } else { $null }
+    # time left: from the rounds already done, or before the first one ends from the dataset size
+    # (the last runs took about 0.14 s per training picture per round on this GPU)
+    $start = [regex]::Match($t, '^\[(\d\d\d\d-\d\d-\d\d \d\d:\d\d:\d\d)\]')
+    $epochs = [regex]::Match($t, 'train\.py \S+ \S+ (\d+)')
+    if (-not $done -and $start.Success) {
+      $dsLog = Get-ChildItem data -Filter 'ds*.log' | Sort-Object LastWriteTime | Select-Object -Last 1
+      $nTrain = if ($dsLog) { [regex]::Match((Get-Content $dsLog.FullName -Raw), 'train (\d+) images').Groups[1].Value } else { '' }
+      if ($nTrain) {
+        $per = 0.14 * [int]$nTrain; $since = ((Get-Date) - [datetime]$start.Groups[1].Value).TotalSeconds
+        $n = if ($tot) { [int]$tot } else { 8 }
+        Add("  round 1 of $n running   [$(Bar ($since / $per) 30)]")
+        Add("  time left: ~$([int]([math]::Max(0, $n * $per - $since) / 60)) min  (estimate until round 1 ends)") 'Cyan'
+      }
+    }
     if ($done -and $tot) {
       Add("  rounds done: $done of $tot   [$(Bar ($done / $tot) 30)]")
       if ($eps.Count -ge 2) {
